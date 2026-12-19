@@ -207,6 +207,16 @@ input[type="checkbox"] { width: 18px; height: 18px; }
 
 .empty { text-align: center; color: var(--muted); margin: 8px 0 0; font-size: 0.9rem; }
 
+/* ---------- Preset note ---------- */
+.panel.col { flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 8px; }
+.info { border-left: 4px solid var(--accent); }
+.info-head { display: flex; justify-content: space-between; align-items: center; }
+.info-title { margin: 0; font-family: Georgia, "Hiragino Mincho ProN", serif; font-weight: 400; font-size: 1.3rem; }
+.info-seq { margin: 0; font-family: Georgia, serif; font-size: 1.05rem; color: var(--accent); letter-spacing: 0.02em; }
+.info-body { margin: 0; line-height: 1.8; font-size: 0.93rem; color: #e2d9cf; }
+.info-point { margin: 0; line-height: 1.7; font-size: 0.86rem; color: var(--muted); }
+.tag { display: inline-block; margin-right: 8px; padding: 1px 8px; border-radius: 999px; background: #3a3029; color: var(--accent); font-size: 0.75rem; }
+
 /* ---------- Editor ---------- */
 .editor { position: sticky; bottom: 10px; z-index: 5; box-shadow: 0 10px 30px rgba(0,0,0,.55); border-color: #5a4a33; }
 .ed-name { font-family: Georgia, serif; font-size: 1.3rem; font-weight: 400; color: var(--accent); min-width: 5ch; }
