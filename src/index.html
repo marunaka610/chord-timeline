@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#14110f">
+  <title>Chord Timeline</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Chord Timeline</h1>
+      <a class="sub" href="../piano-v1/">Piano →</a>
+    </header>
+
+    <section class="panel" aria-label="キーとチューニング">
+      <label class="ctl">
+        <span class="label">キー</span>
+        <select id="tonic"></select>
+        <select id="mode">
+          <option value="major">長調</option>
+          <option value="minor">短調(自然)</option>
+          <option value="harmonic">短調(和声)</option>
+        </select>
+      </label>
+      <div class="ctl">
+        <span class="label">基準音</span>
+        <div class="stepper">
+          <button id="refDown" aria-label="基準音を1Hz下げる">−</button>
+          <input id="ref" type="range" min="422" max="462" step="1" value="442" aria-label="A4の周波数">
+          <button id="refUp" aria-label="基準音を1Hz上げる">＋</button>
+        </div>
+        <output id="refVal" class="mono">A4 = 442 Hz</output>
+      </div>
+      <label class="ctl">
+        <span class="label">音律</span>
+        <select id="temperament">
+          <option value="equal">平均律</option>
+          <option value="just">純正律</option>
+          <option value="pythagorean">ピタゴラス音律</option>
+        </select>
+      </label>
+    </section>
+
+    <section class="panel transport" aria-label="再生とテンポ">
+      <button id="play" class="play" aria-label="再生">▶</button>
+      <div class="ctl">
+        <span class="label">テンポ</span>
+        <div class="stepper">
+          <button id="bpmDown" aria-label="テンポを下げる">−</button>
+          <input id="bpm" type="number" min="30" max="260" value="96" inputmode="numeric" aria-label="BPM">
+          <button id="bpmUp" aria-label="テンポを上げる">＋</button>
+        </div>
+        <span class="label">BPM</span>
+      </div>
+      <label class="ctl">
+        <span class="label">拍子</span>
+        <select id="meter">
+          <option value="2/4">2/4</option>
+          <option value="3/4">3/4</option>
+          <option value="4/4" selected>4/4</option>
+          <option value="5/4">5/4</option>
+          <option value="6/8">6/8</option>
+        </select>
+      </label>
+      <label class="ctl toggle"><input id="loop" type="checkbox" checked><span class="label">ループ</span></label>
+      <label class="ctl toggle"><input id="click" type="checkbox"><span class="label">メトロノーム</span></label>
+    </section>
+
+    <section class="panel palette-wrap" aria-label="コード">
+      <div class="palette-head">
+        <span class="label">コードを追加</span>
+        <div class="ctl">
+          <span class="label">拍数</span>
+          <div class="stepper">
+            <button id="newBeatsDown" aria-label="拍数を減らす">−</button>
+            <output id="newBeats" class="mono">4</output>
+            <button id="newBeatsUp" aria-label="拍数を増やす">＋</button>
+          </div>
+        </div>
+        <label class="ctl toggle"><input id="newSeventh" type="checkbox"><span class="label">7th</span></label>
+      </div>
+      <div id="palette" class="palette"></div>
+    </section>
+
+    <section class="timeline-wrap" aria-label="タイムライン">
+      <div class="tl-head">
+        <span class="label" id="tlInfo"></span>
+        <button id="clear" class="chip">すべて消去</button>
+      </div>
+      <div id="timeline" class="timeline"></div>
+      <p id="empty" class="empty" hidden>上のコードをタップして追加</p>
+    </section>
+
+    <section id="editor" class="panel editor" hidden aria-label="選択中のコード">
+      <strong id="edName" class="ed-name"></strong>
+      <label class="ctl">
+        <span class="label">度数</span>
+        <select id="edDeg"></select>
+      </label>
+      <div class="ctl">
+        <span class="label">拍数</span>
+        <div class="stepper">
+          <button id="edBeatsDown" aria-label="拍数を減らす">−</button>
+          <output id="edBeats" class="mono">4</output>
+          <button id="edBeatsUp" aria-label="拍数を増やす">＋</button>
+        </div>
+      </div>
+      <label class="ctl toggle"><input id="edSeventh" type="checkbox"><span class="label">7th</span></label>
+      <div class="ed-actions">
+        <button id="edLeft" class="chip" aria-label="左へ移動">◀</button>
+        <button id="edRight" class="chip" aria-label="右へ移動">▶</button>
+        <button id="edDup" class="chip">複製</button>
+        <button id="edDel" class="chip danger">削除</button>
+        <button id="edClose" class="chip">閉じる</button>
+      </div>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

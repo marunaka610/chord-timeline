@@ -1,0 +1,11 @@
+{
+  "name": "chord-timeline",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Chord progression timeline (no backend) for GitHub Pages",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node serve.mjs"
+  }
+}
