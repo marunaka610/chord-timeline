@@ -3,7 +3,9 @@
 (() => {
   const $ = (id) => document.getElementById(id);
 
-  // ---------- 音楽理論 ----------
+  // =========================================================
+  // 音楽理論
+  // =========================================================
   const SHARP = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
   const FLAT = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'];
   const TONIC_LABEL = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
@@ -13,44 +15,156 @@
     harmonic: [0, 2, 3, 5, 7, 8, 11],
   };
   const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
-  // 度数ごとの機能 (T/S/D) — 色分け用
   const FUNC = {
     major: ['T', 'S', 'T', 'S', 'D', 'T', 'D'],
     minor: ['T', 'S', 'T', 'S', 'D', 'S', 'D'],
     harmonic: ['T', 'S', 'T', 'S', 'D', 'S', 'D'],
   };
-  // フラット系のキー (長調の主音 / 短調の主音)
   const FLAT_MAJOR = new Set([5, 10, 3, 8, 1, 6]);
   const FLAT_MINOR = new Set([2, 7, 0, 5, 10, 3]);
 
-  // 構成音の音程 (根音からの半音) → [コード記号の接尾辞, ローマ数字の書式]
-  const QUALITY = {
-    '4,7': ['', (r) => r],
-    '3,7': ['m', (r) => r.toLowerCase()],
-    '3,6': ['dim', (r) => r.toLowerCase() + '°'],
-    '4,8': ['aug', (r) => r + '+'],
-    '4,7,11': ['maj7', (r) => r + 'M7'],
-    '4,7,10': ['7', (r) => r + '7'],
-    '3,7,10': ['m7', (r) => r.toLowerCase() + '7'],
-    '3,6,10': ['m7♭5', (r) => r.toLowerCase() + 'ø7'],
-    '3,6,9': ['dim7', (r) => r.toLowerCase() + '°7'],
-    '3,7,11': ['mM7', (r) => r.toLowerCase() + 'M7'],
-    '4,8,11': ['augM7', (r) => r + '+M7'],
+  // コードの種類: id → [根音からの音程, コード記号, ローマ数字の接尾辞, 表示名]
+  const QUAL = {
+    maj: [[0, 4, 7], '', '', 'メジャー'],
+    m: [[0, 3, 7], 'm', '', 'マイナー'],
+    dim: [[0, 3, 6], 'dim', '°', 'ディミニッシュ'],
+    aug: [[0, 4, 8], 'aug', '+', 'オーギュメント'],
+    sus2: [[0, 2, 7], 'sus2', 'sus2', 'sus2'],
+    sus4: [[0, 5, 7], 'sus4', 'sus4', 'sus4'],
+    6: [[0, 4, 7, 9], '6', '6', '6'],
+    m6: [[0, 3, 7, 9], 'm6', '6', 'm6'],
+    7: [[0, 4, 7, 10], '7', '7', '7 (ドミナント)'],
+    maj7: [[0, 4, 7, 11], 'maj7', 'M7', 'maj7'],
+    m7: [[0, 3, 7, 10], 'm7', '7', 'm7'],
+    m7b5: [[0, 3, 6, 10], 'm7♭5', 'ø7', 'm7♭5'],
+    dim7: [[0, 3, 6, 9], 'dim7', '°7', 'dim7'],
+    mM7: [[0, 3, 7, 11], 'mM7', 'M7', 'mM7'],
+    add9: [[0, 4, 7, 14], 'add9', 'add9', 'add9'],
+    madd9: [[0, 3, 7, 14], 'madd9', 'add9', 'madd9'],
+    '7sus4': [[0, 5, 7, 10], '7sus4', '7sus4', '7sus4'],
+    9: [[0, 4, 7, 10, 14], '9', '9', '9'],
   };
+  const QUAL_ORDER = Object.keys(QUAL);
+  const isMinorish = (iv) => iv.includes(3) && !iv.includes(4);
 
-  // ---------- 状態 ----------
+  /*
+    コードの保存形式 (どれか1つ):
+      { deg: 0-6, q: 'auto3' | 'auto7', inv, beats }  ダイアトニック (調に追従)
+      { root: 0-11, q: QUAL id, inv, beats }          主音からの半音で指定
+      { sec: 0-6, q: QUAL id, inv, beats }            セカンダリードミナント (V/x)
+  */
+  const scale = () => SCALES[S.mode];
+
+  function rootSemi(c) {
+    if (c.sec != null) return (scale()[c.sec] + 7) % 12;
+    if (c.deg != null) return scale()[c.deg];
+    return c.root;
+  }
+
+  function intervalsOf(c) {
+    if (c.q === 'auto3' || c.q === 'auto7') {
+      if (c.sec != null) return QUAL[c.q === 'auto7' ? '7' : 'maj'][0];
+      const sc = scale();
+      const n = c.q === 'auto7' ? 4 : 3;
+      const steps = [];
+      for (let k = 0; k < n; k++) {
+        const idx = c.deg + k * 2;
+        steps.push(sc[idx % 7] + 12 * Math.floor(idx / 7));
+      }
+      return steps.map((x) => x - steps[0]);
+    }
+    return QUAL[c.q][0];
+  }
+
+  function qualIdOf(iv) {
+    const key = iv.join(',');
+    return QUAL_ORDER.find((id) => QUAL[id][0].join(',') === key) || 'maj';
+  }
+
+  // 主音からの半音 → ローマ数字 (音階上にない音は ♭/♯ で表す)
+  function romanOfSemi(r) {
+    const sc = scale();
+    let i = sc.indexOf(r);
+    if (i >= 0) return ROMAN[i];
+    i = sc.indexOf((r + 1) % 12);
+    if (i >= 0) return '♭' + ROMAN[i];
+    i = sc.indexOf((r + 11) % 12);
+    return '♯' + ROMAN[i];
+  }
+
+  const spell = () => ((S.mode === 'major' ? FLAT_MAJOR : FLAT_MINOR).has(S.tonic) ? FLAT : SHARP);
+  // 主音から r 半音の音名。音階外の音は ♭/♯ のローマ数字に合わせて綴る
+  function nameOf(r) {
+    const sc = scale();
+    const pc = (S.tonic + r) % 12;
+    if (sc.includes(r)) return spell()[pc];
+    return (sc.includes((r + 1) % 12) ? FLAT : SHARP)[pc];
+  }
+
+  // 根音の音名から、音程 semis 上の構成音を正しい文字で綴る (E の長3度 → G♯)
+  const LETTERS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
+  const NATURAL = [0, 2, 4, 5, 7, 9, 11];
+  const DEGREE_STEPS = { 2: 1, 3: 2, 4: 2, 5: 3, 6: 4, 7: 4, 8: 4, 9: 5, 10: 6, 11: 6, 14: 1 };
+  function spellAbove(rootName, semis) {
+    const li = LETTERS.indexOf(rootName[0]);
+    const acc = rootName.slice(1);
+    const rootPc = (NATURAL[li] + (acc === '♯' ? 1 : acc === '♭' ? -1 : 0) + 12) % 12;
+    const ti = (li + (DEGREE_STEPS[semis] ?? 0)) % 7;
+    const pc = (rootPc + semis) % 12;
+    let diff = ((pc - NATURAL[ti]) % 12 + 12) % 12;
+    if (diff > 6) diff -= 12;
+    return LETTERS[ti] + ({ '-2': '𝄫', '-1': '♭', 0: '', 1: '♯', 2: '𝄪' }[diff] ?? '');
+  }
+
+  function chordInfo(c) {
+    const iv = intervalsOf(c);
+    const qid = qualIdOf(iv);
+    const [, sym, rnSuffix] = QUAL[qid];
+    const r = rootSemi(c);
+    const rootPc = (S.tonic + r) % 12;
+    const pcs = iv.map((x) => (rootPc + x) % 12);
+    const inv = Math.min(c.inv || 0, pcs.length - 1);
+    const rootName = nameOf(r);
+
+    let roman;
+    if (c.sec != null) {
+      const target = { deg: c.sec, q: 'auto3' };
+      const tIv = intervalsOf(target);
+      const tRn = isMinorish(tIv) || tIv.includes(6) ? ROMAN[c.sec].toLowerCase() : ROMAN[c.sec];
+      roman = `V${rnSuffix}/${tRn}`;
+    } else {
+      const base = romanOfSemi(r);
+      roman = (isMinorish(iv) || qid === 'dim' || qid === 'dim7' || qid === 'm7b5' ? base.toLowerCase() : base) + rnSuffix;
+    }
+    const diatonic = c.deg != null;
+    return {
+      rootPc,
+      pcs,
+      bassPc: pcs[inv],
+      inv,
+      roman: roman + (inv ? ['', '¹', '²', '³'][inv] : ''),
+      name: rootName + sym + (inv ? '/' + spellAbove(rootName, iv[inv]) : ''),
+      fn: diatonic ? FUNC[S.mode][c.deg] : (c.sec != null ? 'D' : 'X'),
+      qid,
+    };
+  }
+
+  // =========================================================
+  // 状態
+  // =========================================================
   const DEFAULT = {
     tonic: 0, mode: 'major', ref: 442, temperament: 'equal',
-    bpm: 96, meter: '4/4', loop: true, click: false,
+    bpm: 96, meter: '4/4', loop: true, click: false, pattern: 'block',
     chords: [
-      { deg: 0, beats: 4, seventh: false },
-      { deg: 4, beats: 4, seventh: false },
-      { deg: 5, beats: 4, seventh: false },
-      { deg: 3, beats: 4, seventh: false },
+      { deg: 0, q: 'auto3', inv: 0, beats: 4 },
+      { deg: 4, q: 'auto3', inv: 0, beats: 4 },
+      { deg: 5, q: 'auto3', inv: 0, beats: 4 },
+      { deg: 3, q: 'auto3', inv: 0, beats: 4 },
     ],
   };
-  let S = load();
-  let newBeats = meter().num;
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  let S = clone(DEFAULT); // 読み込みは末尾の初期化で行う
+  let newBeats = 4;
   let newSeventh = false;
   let selected = -1;
 
@@ -58,38 +172,28 @@
     const [num, den] = S.meter.split('/').map(Number);
     return { num, den };
   }
-  // テンポは拍子の分母の音符 1 拍あたり (4/4なら♩、6/8なら♪)
-  const beatSec = () => 60 / S.bpm;
+  const beatSec = () => 60 / S.bpm;          // 拍子の分母の音符 1 拍
+  const stepSec = () => beatSec() / 2;       // スケジュール単位 = 半拍
   const totalBeats = () => S.chords.reduce((a, c) => a + c.beats, 0);
 
-  function chordInfo(c) {
-    const sc = SCALES[S.mode];
-    const n = c.seventh ? 4 : 3;
-    const steps = [];
-    for (let k = 0; k < n; k++) {
-      const idx = c.deg + k * 2;
-      steps.push(sc[idx % 7] + 12 * Math.floor(idx / 7));
-    }
-    const intervals = steps.slice(1).map((s) => s - steps[0]);
-    const q = QUALITY[intervals.join(',')] || ['?', (r) => r];
-    const rootPc = (S.tonic + steps[0]) % 12;
-    const flat = (S.mode === 'major' ? FLAT_MAJOR : FLAT_MINOR).has(S.tonic);
-    return {
-      rootPc,
-      pcs: steps.map((s) => (S.tonic + s) % 12),
-      roman: q[1](ROMAN[c.deg]),
-      name: (flat ? FLAT : SHARP)[rootPc] + q[0],
-      fn: FUNC[S.mode][c.deg],
-    };
+  // 強拍 (ベースを置く拍): 小節頭と、4/4の3拍目・6/8の4拍目
+  function isStrong(beatInMeasure) {
+    const { num } = meter();
+    if (beatInMeasure === 0) return true;
+    if (num === 4 && beatInMeasure === 2) return true;
+    if (num === 6 && beatInMeasure === 3) return true;
+    if (num === 5 && beatInMeasure === 3) return true;
+    return false;
   }
 
-  // ---------- チューニング ----------
+  // =========================================================
+  // チューニング
+  // =========================================================
   const RATIOS = {
     equal: Array.from({ length: 12 }, (_, i) => Math.pow(2, i / 12)),
     just: [1, 16 / 15, 9 / 8, 6 / 5, 5 / 4, 4 / 3, 45 / 32, 3 / 2, 8 / 5, 5 / 3, 9 / 5, 15 / 8],
     pythagorean: [1, 256 / 243, 9 / 8, 32 / 27, 81 / 64, 4 / 3, 729 / 512, 3 / 2, 128 / 81, 27 / 16, 16 / 9, 243 / 128],
   };
-  // A4 = 基準音 を固定し、キーの主音を起点に音律を組む
   function freqOf(midi) {
     const r = RATIOS[S.temperament];
     const toA = (9 - S.tonic + 12) % 12;
@@ -99,25 +203,27 @@
     return (S.ref / r[toA]) * r[d - oct * 12] * Math.pow(2, oct);
   }
 
-  // ---------- ボイシング ----------
-  // ベースは根音 (E2〜D♯3)、上声は前のコードから最小移動になる転回形 (G3〜G5付近)
+  // =========================================================
+  // ボイシング: ベース (E2〜D♯3) + 前のコードから最小移動の上声
+  // =========================================================
   function voice(info, prev) {
-    const bass = 40 + ((info.rootPc - 4 + 12) % 12);
+    const bass = 40 + ((info.bassPc - 4 + 12) % 12);
+    const pcs = [...new Set(info.pcs)];
+    const n = pcs.length;
     const cands = [];
-    const n = info.pcs.length;
     for (let inv = 0; inv < n; inv++) {
       for (const base of [48, 60]) {
-        const pcs = info.pcs.slice(inv).concat(info.pcs.slice(0, inv));
+        const order = pcs.slice(inv).concat(pcs.slice(0, inv));
         const notes = [];
-        let m = base + pcs[0];
+        let m = base + order[0];
         if (m < 55) m += 12;
         notes.push(m);
         for (let k = 1; k < n; k++) {
-          let x = base + pcs[k];
+          let x = base + order[k];
           while (x <= notes[k - 1]) x += 12;
           notes.push(x);
         }
-        if (notes[0] >= 54 && notes[n - 1] <= 81) cands.push(notes);
+        if (notes[0] >= 54 && notes[n - 1] <= 84) cands.push(notes);
       }
     }
     const target = prev && prev.length ? prev : [60, 64, 67];
@@ -126,17 +232,86 @@
       const t = [...target].sort((x, y) => x - y);
       let sum = 0;
       for (let k = 0; k < Math.max(a.length, t.length); k++) {
-        sum += Math.abs((a[Math.min(k, a.length - 1)]) - (t[Math.min(k, t.length - 1)]));
+        sum += Math.abs(a[Math.min(k, a.length - 1)] - t[Math.min(k, t.length - 1)]);
       }
-      return sum + Math.abs(ns[0] + ns[ns.length - 1] - 128) * 0.15; // 中央寄りを少し優先
+      return sum + Math.abs(ns[0] + ns[ns.length - 1] - 130) * 0.15;
     };
     cands.sort((x, y) => cost(x) - cost(y));
-    return { bass, upper: cands[0] };
+    return { bass, upper: cands[0] || [60, 64, 67] };
   }
 
-  // ---------- 音源 ----------
+  // =========================================================
+  // 伴奏パターン
+  //   k: コード内の半拍位置, N: コードの半拍数, beat: 曲頭からの拍
+  //   戻り値: [{ m: MIDIノート, len: 半拍数, v: 強さ0-1 }]
+  // =========================================================
+  const PATTERNS = {
+    block(v, k, N) {
+      if (k) return [];
+      return [{ m: v.bass, len: N, v: 0.75 }, ...v.upper.map((m) => ({ m, len: N, v: 0.55 }))];
+    },
+    quarter(v, k, N) {
+      if (k % 2) return [];
+      const out = v.upper.map((m) => ({ m, len: Math.min(2, N - k) * 0.9, v: k ? 0.42 : 0.55 }));
+      if (k === 0) out.push({ m: v.bass, len: N, v: 0.75 });
+      return out;
+    },
+    eighth(v, k, N, beat) {
+      const out = v.upper.map((m) => ({ m, len: 0.8, v: k % 2 ? 0.32 : 0.48 }));
+      const { num } = meter();
+      if (k === 0 || (k % 2 === 0 && isStrong(beat % num))) out.push({ m: v.bass, len: Math.min(4, N - k), v: 0.75 });
+      return out;
+    },
+    oom(v, k, N, beat) {
+      if (k % 2) return [];
+      const { num } = meter();
+      if (k === 0 || isStrong(beat % num)) return [{ m: v.bass, len: Math.min(2, N - k), v: 0.8 }];
+      return v.upper.map((m) => ({ m, len: Math.min(2, N - k) * 0.8, v: 0.45 }));
+    },
+    // アルペジオ: 頭でベース、以降は上声を巡回 (少し響かせる)
+    arpUp(v, k, N) {
+      if (k === 0) return [{ m: v.bass, len: N, v: 0.7 }, { m: v.upper[0], len: Math.min(N, 4), v: 0.5 }];
+      const seq = [...v.upper, v.upper[0] + 12];
+      return [{ m: seq[k % seq.length], len: Math.min(N - k, 4), v: 0.48 }];
+    },
+    arpUpDown(v, k, N) {
+      if (k === 0) return [{ m: v.bass, len: N, v: 0.7 }, { m: v.upper[0], len: Math.min(N, 4), v: 0.5 }];
+      const up = [...v.upper, v.upper[0] + 12];
+      const seq = up.concat(up.slice(1, -1).reverse());
+      return [{ m: seq[k % seq.length], len: Math.min(N - k, 4), v: 0.48 }];
+    },
+    alberti(v, k, N) {
+      const u = v.upper;
+      const lo = u[0], hi = u[u.length - 1], mid = u[1];
+      const seq = [lo, hi, mid, hi];
+      const out = [{ m: seq[k % 4], len: 1, v: k % 4 ? 0.42 : 0.55 }];
+      if (k === 0) out.push({ m: v.bass, len: N, v: 0.65 });
+      return out;
+    },
+  };
+
+  // 曲全体の演奏データ (MIDI書き出しと共有)
+  function renderEvents() {
+    const evs = [];
+    let prev = null, beat = 0;
+    for (const c of S.chords) {
+      const v = voice(chordInfo(c), prev);
+      prev = v.upper;
+      const N = c.beats * 2;
+      for (let k = 0; k < N; k++) {
+        const b = beat + Math.floor(k / 2);
+        for (const e of PATTERNS[S.pattern](v, k, N, b)) evs.push({ step: beat * 2 + k, ...e });
+      }
+      beat += c.beats;
+    }
+    return evs;
+  }
+
+  // =========================================================
+  // 音源
+  // =========================================================
   let ctx = null, master = null;
-  const live = new Set(); // 停止用に鳴っているノードを保持
+  const live = new Set();
 
   function ensureAudio() {
     if (!ctx) {
@@ -151,7 +326,7 @@
     if (ctx.state === 'suspended') ctx.resume();
   }
 
-  function note(midi, t, dur, gain) {
+  function note(midi, t, dur, vel) {
     const f = freqOf(midi);
     const env = ctx.createGain();
     const lp = ctx.createBiquadFilter();
@@ -159,14 +334,14 @@
     lp.frequency.setValueAtTime(Math.min(16000, f * 12), t);
     lp.frequency.setTargetAtTime(f * 3.5, t + 0.01, 0.5);
     env.connect(lp).connect(master);
+    const gain = vel * 0.6;
     const decay = 1.0 + Math.max(0, (84 - midi) / 24) * 2.2;
     env.gain.setValueAtTime(0, t);
     env.gain.linearRampToValueAtTime(gain, t + 0.006);
     env.gain.setTargetAtTime(0.0001, t + 0.01, decay / 4);
-    const end = t + Math.max(0.05, dur - 0.03);
-    env.gain.setTargetAtTime(0, end, 0.08);
-    const parts = [[1, 'triangle', 0.6], [2, 'sine', 0.22], [3, 'sine', 0.07]];
-    for (const [mul, type, amp] of parts) {
+    const end = t + Math.max(0.05, dur - 0.02);
+    env.gain.setTargetAtTime(0, end, 0.07);
+    for (const [mul, type, amp] of [[1, 'triangle', 0.6], [2, 'sine', 0.22], [3, 'sine', 0.07]]) {
       const o = ctx.createOscillator();
       const g = ctx.createGain();
       o.type = type;
@@ -174,7 +349,7 @@
       g.gain.value = amp;
       o.connect(g).connect(env);
       o.start(t);
-      o.stop(end + 0.6);
+      o.stop(end + 0.5);
       live.add(o);
       o.onended = () => live.delete(o);
     }
@@ -194,55 +369,50 @@
     o.onended = () => live.delete(o);
   }
 
-  let prevVoicing = null;
-  function playChord(c, t, dur) {
-    const v = voice(chordInfo(c), prevVoicing);
-    prevVoicing = v.upper;
-    note(v.bass, t, dur, 0.5);
-    v.upper.forEach((m) => note(m, t, dur, 0.32));
-  }
-
   function preview(c) {
     ensureAudio();
     if (playing) return;
-    prevVoicing = null;
-    playChord(c, ctx.currentTime + 0.01, Math.min(1.6, c.beats * beatSec()));
+    const v = voice(chordInfo(c), null);
+    const t = ctx.currentTime + 0.01;
+    const d = Math.min(1.6, c.beats * beatSec());
+    note(v.bass, t, d, 0.75);
+    v.upper.forEach((m) => note(m, t, d, 0.55));
   }
 
-  // ---------- 再生スケジューラ ----------
+  // =========================================================
+  // 再生スケジューラ (半拍単位)
+  // =========================================================
   let playing = false;
-  let startTime = 0;     // 拍0の時刻
-  let cursor = 0;        // 次にスケジュールする拍
-  let starts = new Map(); // 開始拍 → コード
+  let startTime = 0;   // 半拍0の時刻
+  let cursor = 0;      // 次にスケジュールする半拍
+  let byStep = new Map();
   let timer = null;
 
-  function rebuildStarts() {
-    starts = new Map();
-    let b = 0;
-    S.chords.forEach((c, i) => { starts.set(b, i); b += c.beats; });
+  function prepare() {
+    byStep = new Map();
+    for (const e of renderEvents()) {
+      if (!byStep.has(e.step)) byStep.set(e.step, []);
+      byStep.get(e.step).push(e);
+    }
   }
 
   function schedule() {
-    const total = totalBeats();
-    if (!total) { stop(); return; }
+    const totalSteps = totalBeats() * 2;
+    if (!totalSteps) { stop(); return; }
     const horizon = ctx.currentTime + 0.15;
-    while (startTime + cursor * beatSec() < horizon) {
-      if (cursor >= total) {
+    while (startTime + cursor * stepSec() < horizon) {
+      if (cursor >= totalSteps) {
         if (!S.loop) {
-          if (ctx.currentTime >= startTime + total * beatSec()) stop();
+          if (ctx.currentTime >= startTime + totalSteps * stepSec()) stop();
           return;
         }
-        startTime += total * beatSec();
+        startTime += totalSteps * stepSec();
         cursor = 0;
-        rebuildStarts();
-        prevVoicing = null;
+        prepare(); // 編集内容をループ頭で反映
       }
-      const t = startTime + cursor * beatSec();
-      if (starts.has(cursor)) {
-        const c = S.chords[starts.get(cursor)];
-        playChord(c, t, c.beats * beatSec());
-      }
-      if (S.click) clickAt(t, cursor % meter().num === 0);
+      const t = startTime + cursor * stepSec();
+      for (const e of byStep.get(cursor) || []) note(e.m, t, e.len * stepSec(), e.v);
+      if (S.click && cursor % 2 === 0) clickAt(t, (cursor / 2) % meter().num === 0);
       cursor++;
     }
   }
@@ -251,8 +421,7 @@
     ensureAudio();
     if (!S.chords.length) return;
     playing = true;
-    prevVoicing = null;
-    rebuildStarts();
+    prepare();
     startTime = ctx.currentTime + 0.08;
     cursor = 0;
     schedule();
@@ -278,14 +447,108 @@
     document.querySelectorAll('.seg.now').forEach((s) => s.classList.remove('now'));
   }
 
-  // 再生中のテンポ変更: 今の拍位置を保ったまま時刻を付け替える
-  function retempo(oldBeat) {
+  function retempo(oldStep) {
     if (!playing) return;
-    const pos = (ctx.currentTime - startTime) / oldBeat;
-    startTime = ctx.currentTime - pos * beatSec();
+    const pos = (ctx.currentTime - startTime) / oldStep;
+    startTime = ctx.currentTime - pos * stepSec();
   }
 
-  // ---------- タイムライン描画 ----------
+  // =========================================================
+  // MIDI 書き出し (SMF format 0, 480 ticks/四分音符)
+  // =========================================================
+  function buildMidi() {
+    const PPQ = 480;
+    const { num, den } = meter();
+    const ticksPerBeat = (PPQ * 4) / den;
+    const tps = ticksPerBeat / 2;
+    const usPerQuarter = Math.round((60e6 / S.bpm) * (den / 4));
+    const raw = [];
+    for (const e of renderEvents()) {
+      const on = Math.round(e.step * tps);
+      const off = Math.max(on + 1, Math.round((e.step + e.len) * tps) - 2);
+      const vel = Math.max(1, Math.min(127, Math.round(e.v * 120)));
+      raw.push({ t: on, d: [0x90, e.m, vel], o: 1 });
+      raw.push({ t: off, d: [0x80, e.m, 0], o: 0 });
+    }
+    raw.sort((a, b) => a.t - b.t || a.o - b.o); // 同時刻は note off を先に
+
+    const bytes = [];
+    const vlq = (n) => {
+      const st = [n & 0x7f];
+      while ((n >>= 7)) st.unshift((n & 0x7f) | 0x80);
+      bytes.push(...st);
+    };
+    const meta = (type, data) => { vlq(0); bytes.push(0xff, type); vlq(data.length); bytes.push(...data); };
+    meta(0x03, [...new TextEncoder().encode('Chord Timeline')]);
+    meta(0x51, [(usPerQuarter >> 16) & 0xff, (usPerQuarter >> 8) & 0xff, usPerQuarter & 0xff]);
+    meta(0x58, [num, Math.log2(den), 24, 8]);
+    vlq(0); bytes.push(0xc0, 0); // Acoustic Grand Piano
+    let last = 0;
+    for (const e of raw) { vlq(e.t - last); bytes.push(...e.d); last = e.t; }
+    vlq(ticksPerBeat); bytes.push(0xff, 0x2f, 0x00);
+
+    const u32 = (n) => [(n >>> 24) & 0xff, (n >>> 16) & 0xff, (n >>> 8) & 0xff, n & 0xff];
+    const head = [0x4d, 0x54, 0x68, 0x64, ...u32(6), 0, 0, 0, 1, (PPQ >> 8) & 0xff, PPQ & 0xff];
+    const trk = [0x4d, 0x54, 0x72, 0x6b, ...u32(bytes.length)];
+    return new Uint8Array([...head, ...trk, ...bytes]);
+  }
+
+  $('midi').addEventListener('click', () => {
+    if (!S.chords.length) return;
+    const blob = new Blob([buildMidi()], { type: 'audio/midi' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `chord-timeline-${TONIC_LABEL[S.tonic].replace('♭', 'b').replace('♯', 's')}-${S.bpm}bpm.mid`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  });
+
+  // =========================================================
+  // プリセット (定番進行)
+  // =========================================================
+  const d = (deg, beats = 4, q = 'auto3') => ({ deg, q, inv: 0, beats });
+  const d7 = (deg, beats = 4) => d(deg, beats, 'auto7');
+  const r = (root, q, beats = 4, inv = 0) => ({ root, q, inv, beats });
+  const sec = (deg, beats = 4, q = '7') => ({ sec: deg, q, inv: 0, beats });
+  const PRESETS = [
+    { name: 'カノン進行', mode: 'major', chords: [d(0, 2), d(4, 2), d(5, 2), d(2, 2), d(3, 2), d(0, 2), d(3, 2), d(4, 2)] },
+    { name: '王道進行 (IV–V–iii–vi)', mode: 'major', chords: [d7(3), d(4), d7(2), d(5)] },
+    { name: '小室進行 (vi–IV–V–I)', mode: 'major', chords: [d(5), d(3), d(4), d(0)] },
+    { name: '50s進行 (I–vi–IV–V)', mode: 'major', chords: [d(0), d(5), d(3), d(4)] },
+    { name: '循環 (I–vi–ii–V)', mode: 'major', chords: [d7(0), d7(5), d7(1), d7(4)] },
+    { name: 'ii–V–I', mode: 'major', chords: [d7(1), d7(4), d7(0, 8)] },
+    { name: '丸サ進行 (Just the Two of Us)', mode: 'major', chords: [d7(3), sec(5), d7(5), r(7, 'm7', 2), sec(3, 2)] },
+    { name: 'ブルース (12小節)', mode: 'major', chords: [r(0, '7'), r(5, '7'), r(0, '7', 8), r(5, '7', 8), r(0, '7', 8), r(7, '7'), r(5, '7'), r(0, '7'), r(7, '7')] },
+    { name: '借用 (I–♭VI–♭VII–I)', mode: 'major', chords: [d(0), r(8, 'maj'), r(10, 'maj'), d(0)] },
+    { name: 'IV–iv–I (サブドミナントマイナー)', mode: 'major', chords: [d(3), r(5, 'm'), d(0, 8)] },
+    { name: 'クリシェ (I–IM7–I7–IV)', mode: 'major', chords: [d(0), r(0, 'maj7'), r(0, '7'), d(3)] },
+    { name: 'アンダルシア終止 (短調)', mode: 'minor', chords: [d(0), d(6), d(5), r(7, '7')] },
+    { name: 'ii–V–i (短調)', mode: 'harmonic', chords: [d7(1), d7(4), d(0, 8, 'auto3')] },
+    { name: 'パッヘルベル風 下降ベース', mode: 'major', chords: [d(0, 2), r(7, 'maj', 2, 1), d(5, 2), r(4, 'm', 2, 1), d(3, 2), r(0, 'maj', 2, 1), d(3, 2), d(4, 2)] },
+  ];
+  const presetSel = $('preset');
+  PRESETS.forEach((p, i) => presetSel.add(new Option(p.name, i)));
+  presetSel.addEventListener('change', (e) => {
+    const p = PRESETS[e.target.value];
+    e.target.value = '';
+    e.target.blur();
+    if (!p) return;
+    if (S.chords.length && !confirm(`「${p.name}」を読み込みます。今のタイムラインは置き換わります。`)) return;
+    stop();
+    S.mode = p.mode;
+    S.chords = clone(p.chords);
+    if (S.meter !== '4/4') S.meter = '4/4';
+    selected = -1;
+    syncControls();
+    renderPalette();
+    render();
+  });
+
+  // =========================================================
+  // タイムライン描画
+  // =========================================================
   const measuresPerRow = () => (window.matchMedia('(max-width: 700px)').matches ? 2 : 4);
 
   function render() {
@@ -296,17 +559,15 @@
     const rows = Math.max(1, Math.ceil(total / rowBeats));
     const tl = $('timeline');
     tl.innerHTML = '';
-    tl.style.setProperty('--beats', rowBeats);
 
-    for (let r = 0; r < rows; r++) {
+    for (let rr = 0; rr < rows; rr++) {
       const row = document.createElement('div');
       row.className = 'row';
-      row.dataset.row = r;
       const ms = document.createElement('div');
       ms.className = 'measures';
       for (let m = 0; m < mpr; m++) {
         const sp = document.createElement('span');
-        sp.textContent = r * mpr + m + 1;
+        sp.textContent = rr * mpr + m + 1;
         ms.appendChild(sp);
       }
       const lane = document.createElement('div');
@@ -324,19 +585,18 @@
       let s = b;
       const e = b + c.beats;
       while (s < e) {
-        const r = Math.floor(s / rowBeats);
-        const rowEnd = (r + 1) * rowBeats;
-        const segEnd = Math.min(e, rowEnd);
+        const rr = Math.floor(s / rowBeats);
+        const segEnd = Math.min(e, (rr + 1) * rowBeats);
         const seg = document.createElement('div');
         seg.className = 'seg' + (s > b ? ' cont' : '') + (segEnd < e ? ' split' : '') + (i === selected ? ' sel' : '');
         seg.dataset.index = i;
         seg.style.setProperty('--fn', `var(--${info.fn})`);
-        seg.style.left = `${((s - r * rowBeats) / rowBeats) * 100}%`;
+        seg.style.left = `${((s - rr * rowBeats) / rowBeats) * 100}%`;
         seg.style.width = `calc(${((segEnd - s) / rowBeats) * 100}% - 3px)`;
         seg.innerHTML = s === b
           ? `<span class="rn">${info.roman}</span><span class="cn">${info.name} · ${c.beats}拍</span>`
           : `<span class="cn">…${info.roman}</span>`;
-        lanes[r] && lanes[r].appendChild(seg);
+        if (lanes[rr]) lanes[rr].appendChild(seg);
         s = segEnd;
       }
       b = e;
@@ -357,12 +617,12 @@
     const pos = Math.max(0, (ctx.currentTime - startTime) / beatSec());
     document.querySelectorAll('.playhead').forEach((p) => p.remove());
     if (pos < total) {
-      const r = Math.floor(pos / rowBeats);
-      const lane = document.querySelectorAll('.lane')[r];
+      const rr = Math.floor(pos / rowBeats);
+      const lane = document.querySelectorAll('.lane')[rr];
       if (lane) {
         const ph = document.createElement('div');
         ph.className = 'playhead';
-        ph.style.left = `${((pos - r * rowBeats) / rowBeats) * 100}%`;
+        ph.style.left = `${((pos - rr * rowBeats) / rowBeats) * 100}%`;
         lane.appendChild(ph);
       }
       let b = 0, cur = -1;
@@ -375,31 +635,54 @@
     requestAnimationFrame(drawPlayhead);
   }
 
-  // ---------- パレット ----------
+  // =========================================================
+  // パレット
+  // =========================================================
+  // 調ごとの「借用・セカンダリー」候補
+  function extras() {
+    const q7 = newSeventh;
+    if (S.mode === 'major') {
+      return [
+        sec(4, 0, q7 ? '7' : 'maj'), sec(5, 0, q7 ? '7' : 'maj'), sec(1, 0, q7 ? '7' : 'maj'), sec(3, 0, q7 ? '7' : 'maj'), sec(2, 0, q7 ? '7' : 'maj'),
+        r(5, q7 ? 'm7' : 'm', 0), r(10, q7 ? '7' : 'maj', 0), r(8, q7 ? 'maj7' : 'maj', 0), r(3, q7 ? 'maj7' : 'maj', 0),
+        r(1, q7 ? 'maj7' : 'maj', 0), r(7, '7sus4', 0), r(0, q7 ? 'maj7' : 'add9', 0), r(11, 'dim7', 0),
+      ];
+    }
+    return [
+      r(7, q7 ? '7' : 'maj', 0), r(5, q7 ? '7' : 'maj', 0), r(1, q7 ? 'maj7' : 'maj', 0),
+      sec(3, 0, q7 ? '7' : 'maj'), sec(2, 0, q7 ? '7' : 'maj'), sec(5, 0, q7 ? '7' : 'maj'),
+      r(11, 'dim7', 0), r(0, q7 ? 'maj7' : 'maj', 0), r(7, '7sus4', 0), r(0, q7 ? 'm7' : 'madd9', 0),
+    ];
+  }
+
+  function paletteButton(c, onClick) {
+    const info = chordInfo(c);
+    const btn = document.createElement('button');
+    btn.className = 'pc';
+    btn.style.setProperty('--fn', `var(--${info.fn})`);
+    btn.innerHTML = `<span class="rn">${info.roman}</span><span class="cn">${info.name}</span>`;
+    btn.addEventListener('click', onClick);
+    return btn;
+  }
+
   function renderPalette() {
     const pal = $('palette');
     pal.innerHTML = '';
-    for (let d = 0; d < 7; d++) {
-      const c = { deg: d, beats: newBeats, seventh: newSeventh };
-      const info = chordInfo(c);
-      const btn = document.createElement('button');
-      btn.className = 'pc';
-      btn.style.setProperty('--fn', `var(--${info.fn})`);
-      btn.innerHTML = `<span class="rn">${info.roman}</span><span class="cn">${info.name}</span>`;
-      btn.addEventListener('click', () => addChord(d));
-      pal.appendChild(btn);
+    for (let deg = 0; deg < 7; deg++) {
+      pal.appendChild(paletteButton({ deg, q: newSeventh ? 'auto7' : 'auto3', inv: 0, beats: newBeats },
+        () => addChord({ deg, q: newSeventh ? 'auto7' : 'auto3', inv: 0 })));
+    }
+    const pal2 = $('palette2');
+    pal2.innerHTML = '';
+    for (const x of extras()) {
+      const { beats, ...rest } = x;
+      pal2.appendChild(paletteButton({ ...rest, beats: newBeats }, () => addChord(rest)));
     }
     $('newBeats').textContent = newBeats;
-    const edDeg = $('edDeg');
-    edDeg.innerHTML = '';
-    for (let d = 0; d < 7; d++) {
-      const info = chordInfo({ deg: d, seventh: false });
-      edDeg.add(new Option(`${info.roman}  ${info.name}`, d));
-    }
   }
 
-  function addChord(deg) {
-    const c = { deg, beats: newBeats, seventh: newSeventh };
+  function addChord(base) {
+    const c = { ...clone(base), beats: newBeats };
     const at = selected >= 0 ? selected + 1 : S.chords.length;
     S.chords.splice(at, 0, c);
     if (selected >= 0) selected = at;
@@ -407,7 +690,14 @@
     render();
   }
 
-  // ---------- 選択中のコード編集 ----------
+  // =========================================================
+  // 選択中のコード編集
+  // =========================================================
+  function rootValue(c) {
+    if (c.sec != null) return `s${c.sec}`;
+    return String(rootSemi(c));
+  }
+
   function renderEditor() {
     const ed = $('editor');
     if (selected < 0 || selected >= S.chords.length) { selected = -1; ed.hidden = true; return; }
@@ -415,9 +705,67 @@
     const info = chordInfo(c);
     ed.hidden = false;
     $('edName').textContent = `${info.roman} ${info.name}`;
-    $('edDeg').value = c.deg;
+
+    // 根音: 12半音 + セカンダリードミナント
+    const rootSel = $('edRoot');
+    rootSel.innerHTML = '';
+    const g1 = document.createElement('optgroup');
+    g1.label = '根音';
+    for (let x = 0; x < 12; x++) {
+      const dia = scale().includes(x);
+      g1.appendChild(new Option(`${romanOfSemi(x)}  ${nameOf(x)}${dia ? '' : ' ・'}`, String(x)));
+    }
+    const g2 = document.createElement('optgroup');
+    g2.label = 'セカンダリードミナント';
+    for (let t = 1; t < 7; t++) {
+      g2.appendChild(new Option(`V/${ROMAN[t]}  ${nameOf((scale()[t] + 7) % 12)}`, `s${t}`));
+    }
+    rootSel.append(g1, g2);
+    rootSel.value = rootValue(c);
+
+    // 種類: ダイアトニック(自動) + 全種類
+    const qSel = $('edQ');
+    qSel.innerHTML = '';
+    const canAuto = c.deg != null || c.sec != null;
+    const a3 = new Option(c.sec != null ? '自動 (メジャー)' : 'ダイアトニック (3和音)', 'auto3');
+    const a7 = new Option(c.sec != null ? '自動 (7th)' : 'ダイアトニック (7th)', 'auto7');
+    a3.disabled = a7.disabled = !canAuto;
+    qSel.append(a3, a7);
+    for (const id of QUAL_ORDER) qSel.add(new Option(`${QUAL[id][3]}`, id));
+    qSel.value = c.q;
+
+    const invSel = $('edInv');
+    const nNotes = intervalsOf(c).length;
+    [...invSel.options].forEach((o) => { o.disabled = Number(o.value) >= nNotes; });
+    invSel.value = Math.min(c.inv || 0, nNotes - 1);
     $('edBeats').textContent = c.beats;
-    $('edSeventh').checked = c.seventh;
+  }
+
+  function setRoot(c, val) {
+    if (val.startsWith('s')) {
+      const t = Number(val.slice(1));
+      const q = c.q === 'auto7' || QUAL[c.q] && QUAL[c.q][0].length > 3 ? '7' : 'maj';
+      delete c.deg; delete c.root;
+      c.sec = t;
+      c.q = q;
+      return;
+    }
+    const x = Number(val);
+    const wasAuto = c.q === 'auto3' || c.q === 'auto7';
+    const curIv = intervalsOf(c);
+    delete c.sec;
+    const di = scale().indexOf(x);
+    if (wasAuto && di >= 0) { delete c.root; c.deg = di; return; }
+    // 自動のまま非ダイアトニック音へ → 現在の響きの種類を維持
+    if (wasAuto) c.q = qualIdOf(curIv);
+    delete c.deg;
+    c.root = x;
+  }
+
+  function setQual(c, q) {
+    if (q === 'auto3' || q === 'auto7') { c.q = q; return; }
+    if (c.deg != null) { c.root = scale()[c.deg]; delete c.deg; }
+    c.q = q;
   }
 
   $('timeline').addEventListener('click', (e) => {
@@ -430,10 +778,11 @@
   });
 
   const editSel = (fn) => { if (selected < 0) return; fn(S.chords[selected]); render(); };
-  $('edDeg').addEventListener('change', (e) => editSel((c) => { c.deg = Number(e.target.value); preview(c); }));
+  $('edRoot').addEventListener('change', (e) => editSel((c) => { setRoot(c, e.target.value); preview(c); }));
+  $('edQ').addEventListener('change', (e) => editSel((c) => { setQual(c, e.target.value); c.inv = Math.min(c.inv || 0, intervalsOf(c).length - 1); preview(c); }));
+  $('edInv').addEventListener('change', (e) => editSel((c) => { c.inv = Number(e.target.value); preview(c); }));
   $('edBeatsDown').addEventListener('click', () => editSel((c) => { c.beats = Math.max(1, c.beats - 1); }));
   $('edBeatsUp').addEventListener('click', () => editSel((c) => { c.beats = Math.min(32, c.beats + 1); }));
-  $('edSeventh').addEventListener('change', (e) => editSel((c) => { c.seventh = e.target.checked; preview(c); }));
   $('edLeft').addEventListener('click', () => {
     if (selected <= 0) return;
     [S.chords[selected - 1], S.chords[selected]] = [S.chords[selected], S.chords[selected - 1]];
@@ -446,7 +795,7 @@
   });
   $('edDup').addEventListener('click', () => {
     if (selected < 0) return;
-    S.chords.splice(selected + 1, 0, { ...S.chords[selected] });
+    S.chords.splice(selected + 1, 0, clone(S.chords[selected]));
     selected++; render();
   });
   $('edDel').addEventListener('click', () => {
@@ -464,7 +813,9 @@
     render();
   });
 
-  // ---------- 設定 ----------
+  // =========================================================
+  // 設定
+  // =========================================================
   const tonicSel = $('tonic');
   TONIC_LABEL.forEach((n, i) => tonicSel.add(new Option(n, i)));
 
@@ -476,6 +827,7 @@
     $('temperament').value = S.temperament;
     $('bpm').value = S.bpm;
     $('meter').value = S.meter;
+    $('pattern').value = S.pattern;
     $('loop').checked = S.loop;
     $('click').checked = S.click;
   }
@@ -488,9 +840,10 @@
   $('refDown').addEventListener('click', () => setRef(S.ref - 1));
   $('refUp').addEventListener('click', () => setRef(S.ref + 1));
   $('temperament').addEventListener('change', (e) => { S.temperament = e.target.value; save(); });
+  $('pattern').addEventListener('change', (e) => { S.pattern = e.target.value; e.target.blur(); if (playing) prepare(); save(); });
 
   const setBpm = (v) => {
-    const old = beatSec();
+    const old = stepSec();
     S.bpm = Math.min(260, Math.max(30, Math.round(v) || 96));
     retempo(old);
     syncControls();
@@ -519,11 +872,38 @@
     playing ? stop() : play();
   });
 
-  // ---------- 保存 (URL と localStorage) ----------
+  // =========================================================
+  // 保存 (URL と localStorage)
+  //   コード: d{度数}[s]  r{半音}-{種類}  v{対象度数}-{種類}  + [i{転回}] + :{拍数}
+  //   旧形式 "{度数}[s]:{拍数}" も読める
+  // =========================================================
+  function encChord(c) {
+    let t;
+    if (c.sec != null) t = `v${c.sec + 1}-${c.q}`;
+    else if (c.deg != null) t = `d${c.deg + 1}${c.q === 'auto7' ? 's' : ''}`;
+    else t = `r${c.root}-${c.q}`;
+    if (c.inv) t += `i${c.inv}`;
+    return `${t}:${c.beats}`;
+  }
+  const clampQ = (q) => (QUAL[q] || q === 'auto3' || q === 'auto7' ? q : 'maj');
+  function decChord(tok) {
+    const [body, b] = tok.split(':');
+    const beats = Math.min(32, Math.max(1, parseInt(b, 10) || 4));
+    const im = body.match(/i(\d)$/);
+    const inv = im ? Number(im[1]) : 0;
+    const core = im ? body.slice(0, -2) : body;
+    let m;
+    if ((m = core.match(/^d?(\d)(s?)$/))) return { deg: Math.min(6, Math.max(0, m[1] - 1)), q: m[2] ? 'auto7' : 'auto3', inv, beats };
+    if ((m = core.match(/^r(\d+)-(.+)$/))) return { root: Math.min(11, Number(m[1])), q: clampQ(m[2]) === 'auto3' ? 'maj' : clampQ(m[2]), inv, beats };
+    if ((m = core.match(/^v(\d)-(.+)$/))) return { sec: Math.min(6, Math.max(1, m[1] - 1)), q: clampQ(m[2]), inv, beats };
+    return { deg: 0, q: 'auto3', inv: 0, beats };
+  }
+
   function encode(s) {
-    const c = s.chords.map((x) => `${x.deg + 1}${x.seventh ? 's' : ''}:${x.beats}`).join('.');
     return new URLSearchParams({
-      k: `${s.tonic}${{ major: 'm', minor: 'i', harmonic: 'h' }[s.mode]}`, a: s.ref, t: s.temperament[0], bpm: s.bpm, m: s.meter, c,
+      k: `${s.tonic}${{ major: 'm', minor: 'i', harmonic: 'h' }[s.mode]}`,
+      a: s.ref, t: s.temperament[0], bpm: s.bpm, m: s.meter, p: s.pattern,
+      c: s.chords.map(encChord).join('.'),
       l: s.loop ? 1 : 0, mc: s.click ? 1 : 0,
     }).toString();
   }
@@ -531,23 +911,17 @@
     const p = new URLSearchParams(str);
     if (!p.has('c')) return null;
     const k = p.get('k') || '0m';
-    const s = { ...DEFAULT };
+    const s = clone(DEFAULT);
     s.tonic = Math.min(11, Math.max(0, parseInt(k, 10) || 0));
     s.mode = { m: 'major', i: 'minor', h: 'harmonic' }[k.slice(-1)] || 'major';
     s.ref = Math.min(462, Math.max(422, Number(p.get('a')) || 442));
     s.temperament = { e: 'equal', j: 'just', p: 'pythagorean' }[p.get('t')] || 'equal';
     s.bpm = Math.min(260, Math.max(30, Number(p.get('bpm')) || 96));
     s.meter = ['2/4', '3/4', '4/4', '5/4', '6/8'].includes(p.get('m')) ? p.get('m') : '4/4';
+    s.pattern = PATTERNS[p.get('p')] ? p.get('p') : 'block';
     s.loop = p.get('l') !== '0';
     s.click = p.get('mc') === '1';
-    s.chords = (p.get('c') || '').split('.').filter(Boolean).map((tok) => {
-      const [d, b] = tok.split(':');
-      return {
-        deg: Math.min(6, Math.max(0, parseInt(d, 10) - 1 || 0)),
-        seventh: d.endsWith('s'),
-        beats: Math.min(32, Math.max(1, parseInt(b, 10) || 4)),
-      };
-    });
+    s.chords = (p.get('c') || '').split('.').filter(Boolean).map(decChord);
     return s;
   }
   function save() {
@@ -563,18 +937,18 @@
       const s = v && decode(v);
       if (s) return s;
     } catch (_) {}
-    return JSON.parse(JSON.stringify(DEFAULT));
+    return clone(DEFAULT);
   }
 
-  // ダブルクリック・ピンチでの拡大を防ぐ
   document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
   document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
-
   window.matchMedia('(max-width: 700px)').addEventListener('change', render);
 
-  // テスト用に内部関数を公開
-  window.__chord = { chordInfo, freqOf, voice, get state() { return S; } };
+  // テスト用
+  window.__chord = { chordInfo, freqOf, voice, renderEvents, buildMidi, decChord, encChord, PRESETS, get state() { return S; } };
 
+  S = load();
+  newBeats = meter().num;
   syncControls();
   renderPalette();
   render();

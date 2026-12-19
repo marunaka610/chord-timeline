@@ -11,7 +11,10 @@
   <main>
     <header>
       <h1>Chord Timeline</h1>
-      <a class="sub" href="../piano-v1/">Piano →</a>
+      <nav class="nav">
+        <a class="sub" href="../piano-v1/">Piano</a>
+        <a class="sub" href="../piano-v1/temperament.html">音律の聞き比べ</a>
+      </nav>
     </header>
 
     <section class="panel" aria-label="キーとチューニング">
@@ -64,6 +67,18 @@
           <option value="6/8">6/8</option>
         </select>
       </label>
+      <label class="ctl">
+        <span class="label">伴奏</span>
+        <select id="pattern">
+          <option value="block">ブロック(伸ばす)</option>
+          <option value="quarter">4分刻み</option>
+          <option value="eighth">8ビート</option>
+          <option value="oom">ベース＋後打ち</option>
+          <option value="arpUp">アルペジオ(上行)</option>
+          <option value="arpUpDown">アルペジオ(上下)</option>
+          <option value="alberti">アルベルティ・バス</option>
+        </select>
+      </label>
       <label class="ctl toggle"><input id="loop" type="checkbox" checked><span class="label">ループ</span></label>
       <label class="ctl toggle"><input id="click" type="checkbox"><span class="label">メトロノーム</span></label>
     </section>
@@ -82,12 +97,20 @@
         <label class="ctl toggle"><input id="newSeventh" type="checkbox"><span class="label">7th</span></label>
       </div>
       <div id="palette" class="palette"></div>
+      <span class="label small">借用・セカンダリードミナントなど</span>
+      <div id="palette2" class="palette palette2"></div>
     </section>
 
     <section class="timeline-wrap" aria-label="タイムライン">
       <div class="tl-head">
         <span class="label" id="tlInfo"></span>
-        <button id="clear" class="chip">すべて消去</button>
+        <div class="tl-actions">
+          <select id="preset" aria-label="定番進行を読み込む">
+            <option value="">定番進行…</option>
+          </select>
+          <button id="midi" class="chip">MIDI保存</button>
+          <button id="clear" class="chip">すべて消去</button>
+        </div>
       </div>
       <div id="timeline" class="timeline"></div>
       <p id="empty" class="empty" hidden>上のコードをタップして追加</p>
@@ -96,8 +119,21 @@
     <section id="editor" class="panel editor" hidden aria-label="選択中のコード">
       <strong id="edName" class="ed-name"></strong>
       <label class="ctl">
-        <span class="label">度数</span>
-        <select id="edDeg"></select>
+        <span class="label">根音</span>
+        <select id="edRoot"></select>
+      </label>
+      <label class="ctl">
+        <span class="label">種類</span>
+        <select id="edQ"></select>
+      </label>
+      <label class="ctl">
+        <span class="label">転回</span>
+        <select id="edInv">
+          <option value="0">基本形</option>
+          <option value="1">第1転回</option>
+          <option value="2">第2転回</option>
+          <option value="3">第3転回</option>
+        </select>
       </label>
       <div class="ctl">
         <span class="label">拍数</span>
@@ -107,7 +143,6 @@
           <button id="edBeatsUp" aria-label="拍数を増やす">＋</button>
         </div>
       </div>
-      <label class="ctl toggle"><input id="edSeventh" type="checkbox"><span class="label">7th</span></label>
       <div class="ed-actions">
         <button id="edLeft" class="chip" aria-label="左へ移動">◀</button>
         <button id="edRight" class="chip" aria-label="右へ移動">▶</button>
